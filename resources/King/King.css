@@ -7297,7 +7297,8 @@ body {
   color: var(--k-ink-500);
 }
 
-.k-Voteboard .k-vote-col-cell {
+/* 表头整行居中：名次/英雄两列也跟着数值列一起居中，否则左对齐的标签与居中的数值看着是两套栅格 */
+.k-Voteboard .k-vote-cols > span {
   text-align: center;
 }
 
@@ -7318,6 +7319,7 @@ body {
   font-size: 26px;
   font-weight: 700;
   color: var(--k-ink-500);
+  text-align: center;
 }
 
 .k-Voteboard .k-vote-row.is-top .k-vote-no {
@@ -7327,6 +7329,7 @@ body {
 .k-Voteboard .k-vote-hero {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 14px;
   min-width: 0;
 }
@@ -7340,7 +7343,10 @@ body {
   background: rgba(255, 255, 255, 0.8);
 }
 
+/* 名字最长的「太乙真人」是 4em，撑成同一宽度后头像才会在一条竖线上（整块仍然居中，只是宽度不再随名字长短变） */
 .k-Voteboard .k-vote-name {
+  min-width: 4em;
+  text-align: center;
   font-size: 24px;
   font-weight: 600;
   color: var(--k-ink-900);
