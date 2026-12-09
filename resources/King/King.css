@@ -3675,7 +3675,7 @@ body {
   margin-top: 24px;
   padding-left: 12px;
   border-left: 6px solid var(--k-accent);
-  font-size: 24px;
+  font-size: 23px;
   font-weight: 700;
   color: var(--k-ink-900);
 }
@@ -7158,4 +7158,207 @@ body {
   font-size: 17px;
   font-weight: 600;
   color: #4f6488;
+}
+
+/* ── 英雄投票榜（#王者英雄投票 / #重做投票） ──────────────────────────
+   数据来自猫萌的投票页：榜首单独一块大图，其余 11 位进三列表格。
+   「距上一名」和「升级票占比」两列都是窄数字列，固定宽度而不是 1fr ——
+   1fr 会让名字长的英雄（太乙真人）把数字那几列挤得对不齐。 */
+
+.k-Voteboard .k-badge.is-live {
+  color: #1f9d63;
+  background: rgba(31, 157, 99, 0.14);
+}
+
+.k-Voteboard .k-vote-deadline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 6px;
+  margin-bottom: 14px;
+}
+
+.k-Voteboard .k-vote-clock {
+  font-size: 21px;
+  font-weight: 700;
+  color: var(--k-gold-ink-deep);
+}
+
+.k-Voteboard .k-vote-clock.is-closed {
+  color: var(--k-danger);
+}
+
+.k-Voteboard .k-vote-deadline-tip {
+  font-size: 17px;
+  color: var(--k-ink-600);
+}
+
+/* 榜首：大图 + 票数；金色描边跟「第一」的分量对上 */
+.k-Voteboard .k-vote-leader {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 18px 22px;
+  border-radius: 22px;
+  background: linear-gradient(120deg, rgba(255, 246, 226, 0.95) 0%, rgba(255, 236, 205, 0.9) 100%);
+  box-shadow: inset 0 0 0 2px rgba(214, 164, 62, 0.35);
+}
+
+.k-Voteboard .k-vote-leader-face {
+  flex: 0 0 auto;
+  width: 124px;
+  height: 124px;
+  border-radius: 26px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.72);
+  box-shadow: 0 8px 20px rgba(176, 109, 28, 0.28);
+}
+
+.k-Voteboard .k-vote-leader-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.k-Voteboard .k-vote-leader-main {
+  min-width: 0;
+}
+
+.k-Voteboard .k-vote-leader-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--k-ink-900);
+}
+
+.k-Voteboard .k-vote-leader-tag {
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #8a5a12;
+  background: rgba(214, 164, 62, 0.28);
+}
+
+.k-Voteboard .k-vote-leader-votes {
+  margin-top: 6px;
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--k-gold-ink-deep);
+}
+
+.k-Voteboard .k-vote-leader-votes .k-vote-unit {
+  margin-left: 6px;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--k-ink-600);
+}
+
+.k-Voteboard .k-vote-leader-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 8px;
+  font-size: 18px;
+  color: var(--k-ink-700);
+}
+
+/* 并列第一：没有单独的榜首可放大图，用一行提示顶替 */
+.k-Voteboard .k-vote-tie {
+  padding: 16px 20px;
+  border-radius: 18px;
+  font-size: 21px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--k-gold-ink-deep);
+  background: rgba(255, 246, 226, 0.9);
+}
+
+.k-Voteboard .k-vote-table {
+  margin-top: 18px;
+}
+
+.k-Voteboard .k-vote-cols,
+.k-Voteboard .k-vote-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) repeat(4, 152px);
+  align-items: center;
+  column-gap: 12px;
+}
+
+.k-Voteboard .k-vote-cols {
+  padding: 0 16px 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--k-ink-500);
+}
+
+.k-Voteboard .k-vote-col-cell {
+  text-align: right;
+}
+
+.k-Voteboard .k-vote-row {
+  padding: 10px 16px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.66);
+}
+
+/* 前三名底色略亮，跟下面 9 位分开 */
+.k-Voteboard .k-vote-row.is-top {
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: inset 0 0 0 1px rgba(184, 212, 242, 0.6);
+}
+
+.k-Voteboard .k-vote-no {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--k-ink-500);
+}
+
+.k-Voteboard .k-vote-row.is-top .k-vote-no {
+  color: var(--k-gold-ink);
+}
+
+.k-Voteboard .k-vote-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.k-Voteboard .k-vote-face {
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.k-Voteboard .k-vote-name {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--k-ink-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.k-Voteboard .k-vote-cell {
+  text-align: right;
+  font-size: 21px;
+  color: var(--k-ink-700);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 主指标（票数/升级票）比旁边两列更重 */
+.k-Voteboard .k-vote-cell.is-votes {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--k-ink-900);
 }

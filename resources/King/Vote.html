@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>{{@css}}</style>
+</head>
+<body>
+<div class="k-card k-Voteboard">
+  <div class="k-bg">
+    <span class="k-glow k-glow--1"></span>
+    <span class="k-glow k-glow--2"></span>
+    <span class="k-glow k-glow--3"></span>
+  </div>
+
+  <div class="k-content">
+    <div class="k-head">
+      <div class="k-head-main">
+        <div class="k-title">
+          {{if logoSrc}}<img class="k-logo" src="{{logoSrc}}">{{/if}}
+          <span>{{title}}</span>
+        </div>
+        <div class="k-sub">
+          <span class="k-badge">{{modeText}}</span>
+          <span class="k-badge is-live">{{statusText}}</span>
+          {{if updatedText}}<span class="k-time">更新于 {{updatedText}}</span>{{/if}}
+        </div>
+      </div>
+      <div class="page-badges">
+        <span class="page-version">{{pluginTitle || pluginName}} v{{version}}</span>
+        <span class="env-tag env-tag--{{yunzai.flavor}}">{{yunzai.display}}</span>
+      </div>
+    </div>
+
+    <div class="k-vote-deadline">
+      {{if closed}}
+        <span class="k-vote-clock is-closed">投票已截止</span>
+      {{else}}
+        <span class="k-vote-clock">{{leftText}}</span>
+      {{/if}}
+      <span class="k-vote-deadline-tip">12月14日 23:59 截止 · 第一名 27 年玩法升级</span>
+    </div>
+
+    {{if leader}}
+      <div class="k-vote-leader">
+        <div class="k-vote-leader-face">{{if leader.face}}<img src="{{leader.face}}">{{/if}}</div>
+        <div class="k-vote-leader-main">
+          <div class="k-vote-leader-name">
+            <span>{{leader.name}}</span>
+            <span class="k-vote-leader-tag">{{leader.tag}}</span>
+          </div>
+          <div class="k-vote-leader-votes">{{leader.valueText}}<span class="k-vote-unit">{{leader.unit}}</span></div>
+          <div class="k-vote-leader-meta">
+            <span>升级票占比 {{leader.shareText}}</span>
+            <span>{{leader.gapText}}</span>
+          </div>
+        </div>
+      </div>
+    {{/if}}
+
+    {{if tiedTop}}<div class="k-vote-tie">{{tiedTop}}</div>{{/if}}
+
+    <div class="k-vote-table">
+      <div class="k-vote-cols">
+        <span class="k-vote-col-no">名次</span>
+        <span class="k-vote-col-hero">英雄</span>
+        {{each cols}}
+          <span class="k-vote-col-cell">{{$value}}</span>
+        {{/each}}
+      </div>
+
+      {{if rows.length}}
+        {{each rows item}}
+          <div class="k-vote-row{{if item.isThird}} is-top{{/if}}">
+            <span class="k-vote-no">{{item.rank}}</span>
+            <span class="k-vote-hero">
+              {{if item.face}}<img class="k-vote-face" src="{{item.face}}">{{/if}}
+              <span class="k-vote-name">{{item.name}}</span>
+            </span>
+            {{each item.cells cell}}
+              <span class="k-vote-cell {{cell.cls}}">{{cell.text}}</span>
+            {{/each}}
+          </div>
+        {{/each}}
+      {{else}}
+        <div class="k-empty">{{emptyText}}</div>
+      {{/if}}
+    </div>
+
+    <div class="k-note">{{note}}</div>
+  </div>
+</div>
+</body>
+</html>

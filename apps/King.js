@@ -1,12 +1,12 @@
 /**
- * @file 王者指令面——65 条指令全部在这里注册：正则决定「用户这么说该进哪个功能」，方法体只做「先回生成提示 → 转调」，不放任何取数与算数。
+ * @file 王者指令面——67 条指令全部在这里注册：正则决定「用户这么说该进哪个功能」，方法体只做「先回生成提示 → 转调」，不放任何取数与算数。
  * @module apps/King
  */
-import { kingAck, dropKingAck, kingNews, kingNewsDetail, kingHeroList, kingHero, kingItem, kingPower, kingLogin, cancelKingLogin, kingUseAccount, kingDelAccount, kingCheckAccount, kingAccount, kingBindRole, kingBindHelp, kingUnbindRole, kingMyCamp, kingDiagnose, kingSwitchRole, kingHideRole, kingRestoreRole, kingBattleList, kingBattleDetail, kingRank, kingRankRefresh, kingGroupReport, kingGroupReportPush, kingGroupReportStatus, kingGroupReportTick, kingPushSwitch, kingPushStatus, kingGroupPush, kingPushTick, kingWhoIsPlaying, kingWatchSwitch, kingWatchTest, kingOps, kingOpsClearCache, kingSyncIconsNow, kingCacheSweep, kingBootCacheSweep, kingKeepAliveTick, kingTier, kingHeroRecord, kingCompare, kingNewsPush, kingSkinPush, kingAlertTick, kingCleanInvalid, kingBackup, kingRestore, kingBlacklist, kingRankTrend, kingPeakTrend, kingSkinCodex, kingSkinMissing, kingMyHeroes, kingExportCsv, kingUserStats, kingHiddenList, kingHiddenClear, startKingIconSync, parsePeriod, kingReply, AT_HEAD, AT_TAIL } from '#yiyi.king'
+import { kingAck, dropKingAck, kingNews, kingNewsDetail, kingHeroList, kingHero, kingItem, kingPower, kingLogin, cancelKingLogin, kingUseAccount, kingDelAccount, kingCheckAccount, kingAccount, kingBindRole, kingBindHelp, kingUnbindRole, kingMyCamp, kingDiagnose, kingSwitchRole, kingHideRole, kingRestoreRole, kingBattleList, kingBattleDetail, kingRank, kingRankRefresh, kingGroupReport, kingGroupReportPush, kingGroupReportStatus, kingGroupReportTick, kingPushSwitch, kingPushStatus, kingGroupPush, kingPushTick, kingWhoIsPlaying, kingWatchSwitch, kingWatchTest, kingOps, kingOpsClearCache, kingSyncIconsNow, kingCacheSweep, kingBootCacheSweep, kingKeepAliveTick, kingTier, kingVote, kingHeroRecord, kingCompare, kingNewsPush, kingSkinPush, kingAlertTick, kingCleanInvalid, kingBackup, kingRestore, kingBlacklist, kingRankTrend, kingPeakTrend, kingSkinCodex, kingSkinMissing, kingMyHeroes, kingExportCsv, kingUserStats, kingHiddenList, kingHiddenClear, startKingIconSync, parsePeriod, kingReply, AT_HEAD, AT_TAIL } from '#yiyi.king'
 import { Config, gateRules } from '#yiyi.components'
 import { afterLoaded } from '#yiyi.utils'
 
-/** 65 条指令的正则表：字面写在这个文件里（闸门按文本抠 `{ reg, fnc }`，挪去别的文件会红）。
+/** 67 条指令的正则表：字面写在这个文件里（闸门按文本抠 `{ reg, fnc }`，挪去别的文件会红）。
  * 构造里只 push；新增指令加在这个数组末尾（兜底那条永远最后）。 */
 const RULES = [
   { reg: '^#?王者(?:荣耀|农药)?(?:扫码|登[录陆])(?:取消|撤销)$', fnc: 'cancelLogin' },
@@ -73,6 +73,11 @@ const RULES = [
   { reg: '^#?王者(?:荣耀|农药)?(?:公告|资讯|新闻)\\s*\\d+(?:\\s*-\\s*\\d+|\\s+\\d+)?$', fnc: 'newsDetail' },
   { reg: '^#?王者(?:荣耀|农药)?(?:公告|资讯|新闻)$', fnc: 'news' },
   { reg: '^#?王者(?:荣耀|农药)?(?:法师|射手|刺客|坦克|战士|辅助)?英雄(?:列表|大全)(?:[\\s·]*(?:法师|射手|刺客|坦克|战士|辅助))?\\s*\\d{0,3}$', fnc: 'HeroList' },
+  /**
+   * 猫萌那边的英雄重做投票榜：不带「王者」也认，`英雄` / `重做` 两种写法同一张卡。
+   * 必须排在下面 `hero` 前面 —— 那条正则带 `(?:\s*\S+)?`，`#英雄投票` 会被它先吃掉，这里就永远轮不到
+   */
+  { reg: '^#?(?:王者(?:荣耀|农药)?)?(?:英雄|重做)投票$', fnc: 'vote' },
   { reg: '^#?王者(?:荣耀|农药)?英雄(?:\\s*\\S+(?:\\s+\\S+)*)?$', fnc: 'hero' },
   { reg: '^#?王者(?:荣耀|农药)?装备(?:\\s+\\S+)?$', fnc: 'item' },
   { reg: '^#?王者(?:荣耀|农药)?(?:战力|查战力)(?:\\s+\\S+)?$', fnc: 'power' },
@@ -81,7 +86,7 @@ const RULES = [
 ]
 
 /**
- * 王者荣耀入口：65 条指令的正则表在文件顶层 `RULES` 里（闸门按文本抠），
+ * 王者荣耀入口：67 条指令的正则表在文件顶层 `RULES` 里（闸门按文本抠），
  * 每个 `fnc` 方法体只把事件转给 `models/King` 对应函数，不在这里取数、不算数。
  *
  * 出图提示在这一层统一发：文件末尾给 `RULES` 里每一个 `fnc` 原位裹了一层
@@ -98,7 +103,7 @@ export class King extends plugin {
       rule: RULES
     })
     /**
-     * 王者总开关（king.yaml 的 `enable`，现在也摆在基础设置里）：关掉后 65 条规则整块消失。
+     * 王者总开关（king.yaml 的 `enable`，现在也摆在基础设置里）：关掉后 67 条规则整块消失。
      * 关键的不是「处理函数 return false」—— 那要先被规则命中、先记一条「开始处理」，
      * 别的插件才轮得上；规则拿不到才是真正的放行。
      */
@@ -283,6 +288,11 @@ export class King extends plugin {
     return kingPower(e)
   }
 
+  /** `#王者英雄投票` / `#英雄投票` / `#重做投票` 共用：排序指标由消息里的「重做」决定，入口只转调 */
+  async vote (e) {
+    return kingVote(e)
+  }
+
   async pushSwitch (e) {
     return kingPushSwitch(e)
   }
@@ -409,7 +419,7 @@ export class King extends plugin {
  * 给 `RULES` 里每一个 `fnc` 在原位裹一层「触发即提示」：先排那句「生成图片中」，
  * 再转调原来的方法，这条指令收工（卡片已经发出去）再把提示撤掉。
  *
- * 为什么裹在调度口而不在每条方法里手写：65 条指令里只要有一条忘了写 `kingAck`，
+ * 为什么裹在调度口而不在每条方法里手写：67 条指令里只要有一条忘了写 `kingAck`，
  * 用户发那条就得干等十几秒才看到任何回应；裹在这里，进了 `RULES` 就自动带上，
  * 新加指令也不再有机会漏。方法名不变，框架按 `rule.fnc` 取到的就是这个包装层。
  */
