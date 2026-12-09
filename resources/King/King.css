@@ -7298,7 +7298,7 @@ body {
 }
 
 .k-Voteboard .k-vote-col-cell {
-  text-align: right;
+  text-align: center;
 }
 
 .k-Voteboard .k-vote-row {
@@ -7350,7 +7350,7 @@ body {
 }
 
 .k-Voteboard .k-vote-cell {
-  text-align: right;
+  text-align: center;
   font-size: 21px;
   color: var(--k-ink-700);
   font-variant-numeric: tabular-nums;
