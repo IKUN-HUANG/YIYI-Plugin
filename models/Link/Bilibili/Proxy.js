@@ -2,10 +2,11 @@
  * @file 内嵌视频用的本机代理：端口申请、探活、随配置启停
  * @module models/Link/Bilibili/Proxy.js
  *
- * 它替同机的 Yunzai 去取 B 站 CDN 的视频（直连要 Referer，会被 403）。既然是个「替我发请求」的口，
- * 就不能让它替任何人打任意地址：
- *   1. 只听 127.0.0.1 —— 绑 0.0.0.0 等于给同网段开了个任意 URL 的转发口（SSRF，能打 1panel/nps/docker 这些本机服务）；
- *   2. 只认插件自己签的字（`?t=` 票据），不认 `?url=` —— 外部拿不到票据就构造不出要打的目标；
+ * 它替 Yunzai 去取 B 站 CDN 的视频（直连要 Referer，会被 403）。QQ 容器和 Yunzai 可能不在同一台机子上
+ * （配置里的 `biliProxyHost` 就是 Yunzai 侧用来连这台机子的地址），所以监听地址必须是 0.0.0.0，
+ * 不能靠「只绑回环」来防滥用。既然这个口对局域网开着，就不能让它替任何人打任意地址：
+ *   1. 只认插件自己签的字（`?t=` 票据），不认 `?url=` —— 拿不到票据就构造不出要打的目标；
+ *   2. 只接受 GET，路径只认 `/bili_video`；
  *   3. 目标只许 http/https、不许回环/内网 IP 字面量，重定向逐跳复查。
  */
 
@@ -17,8 +18,8 @@ import { H } from './Client.js'
 
 const log = createLogger('B站')
 
-/** 只监听回环地址：内嵌播放走的是同机的 Yunzai，局域网别的机器没道理能用到这个口 */
-const LISTEN_HOST = '127.0.0.1'
+/** 监听所有网卡：QQ 容器与 Yunzai 可能分处两台机子，绑回环会让另一台连不上（安全靠下面票据那三条） */
+const LISTEN_HOST = '0.0.0.0'
 const ROUTE = '/bili_video'
 
 /** 票据有效期：够 QQ 把视频取完就行，过期自动作废 */
@@ -100,7 +101,7 @@ function proxyVideoUrl (raw) {
 
   const ticket = randomBytes(12).toString('hex')
   tickets.set(ticket, { target, expiresAt: now + TICKET_TTL_MS })
-  return `http://${LISTEN_HOST}:${proxyPort()}${ROUTE}?t=${ticket}`
+  return `http://${Config.biliProxyHost}:${proxyPort()}${ROUTE}?t=${ticket}`
 }
 
 /**
