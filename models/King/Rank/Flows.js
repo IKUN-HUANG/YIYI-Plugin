@@ -3,7 +3,7 @@
  *
  * @module models/rank/Flows
  */
-import { kingBindGuide, kingReply, kingGuard, kingGroupNoBindTip, kingLog } from '../Say.js'
+import { canManageGroup, kingBindGuide, kingReply, kingGuard, kingGroupNoBindTip, kingLog } from '../Say.js'
 import { kingAuthFail } from '../Account.js'
 import { estimateSeconds } from '../Api.js'
 import { toText } from '../Common.js'
@@ -83,6 +83,9 @@ export async function kingRank (e) {
  */
 export async function kingRankRefresh (e) {
   if (!(await kingGuard(e))) return false
+
+  /** 刷新是把全群绑定的角色重查一遍：只有群主 / 群管理 / 主人能动 */
+  if (!canManageGroup(e)) return kingReply(e, '刷新排行榜只有群主、群管理或主人能用。')
 
   const rawTargets = groupRankTargets(e.group_id, await memberIdsOf(e))
   const targets = await expandRankTargets(rawTargets)

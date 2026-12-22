@@ -3,7 +3,7 @@
  * @module models/King/Alerts
  */
 import { createLogger, toText, maskUserId } from '#yiyi.utils'
-import { kingReply, kingGuard } from './Say.js'
+import { canManageGroup, kingReply, kingGuard } from './Say.js'
 import { readUserPart, writeUserPart, listUserIds, listGroupIds, readCache, writeCache } from './Core/Store.js'
 import { groupAlertOn, groupPushOn, setGroupAlert } from './GroupPush.js'
 import { fetchNewsList, fetchSkinTable } from './External.js'
@@ -179,18 +179,6 @@ async function toggleAlert (e, key) {
 
   /** 公告与皮肤都改成「只推群」：私聊里不再存个人订阅，免得同一件事既私聊又刷群 */
   return kingReply(e, `「${label}」现在只推到群里，不再私聊个人。\n到群里发「#王者${label} 开启」就行（群主、群管理或主人）。`)
-}
-
-/**
- * 群里能不能改推送开关：主人，或者群主 / 群管理
- *
- * @param {object} e 框架事件
- * @returns {boolean} 有没有权限
- */
-function canManageGroup (e) {
-  if (e?.isMaster) return true
-  const role = e?.sender?.role
-  return role === 'owner' || role === 'admin'
 }
 
 /**

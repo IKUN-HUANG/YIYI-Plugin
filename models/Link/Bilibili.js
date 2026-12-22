@@ -11,8 +11,8 @@ export { explainBiliStatus, biliJson, biliFailText } from './Bilibili/Request.js
 /** 链接识别与视频 / 动态 / 专栏的解析 */
 export { parseBili } from './Bilibili/Parse.js'
 
-/** 内嵌视频本机代理的探活、启停与端口变更重启 */
-export { proxyStatus, stopProxy, ensureProxy, refreshProxy } from './Bilibili/Proxy.js'
+/** 内嵌视频本机代理的探活、启停、端口变更重启与播放地址签票 */
+export { proxyStatus, stopProxy, ensureProxy, refreshProxy, proxyVideoUrl } from './Bilibili/Proxy.js'
 
 /** wbi 签名串生成 */
 export { wbiSign } from './Bilibili/Wbi.js'

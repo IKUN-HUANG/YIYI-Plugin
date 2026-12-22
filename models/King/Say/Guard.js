@@ -48,3 +48,15 @@ export async function kingMasterGuard (e, cmd = '') {
   await kingReply(e, `只有主人可以使用「${cmd}」哦`)
   return false
 }
+
+/**
+ * 群里能不能改推送开关：主人，或者群主 / 群管理
+ *
+ * @param {object} e 框架事件
+ * @returns {boolean} 有没有权限
+ */
+export function canManageGroup (e) {
+  if (e?.isMaster) return true
+  const role = e?.sender?.role
+  return role === 'owner' || role === 'admin'
+}

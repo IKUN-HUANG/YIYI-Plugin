@@ -8,7 +8,7 @@ import { resolveBind } from '../Auth.js'
 import { GROUP_ALERT_LABEL, GROUP_PUSH_BULK_MAX, clearGroupPushMuted, groupPushText, isGroupPushMuted, setGroupAlert, setGroupPushAuto, setGroupPushMuted } from '../GroupPush.js'
 import { campRoleName, cleanName, normalizeName, resolveCampQuery } from '../Profile.js'
 import { expandRankTargets, groupRankTargets, memberIdsOf } from '../Rank.js'
-import { kingBindGuide, kingGroupNoBindTip, kingGuard, kingLog, kingOn, kingPushOwnAuthTip, kingReply } from '../Say.js'
+import { canManageGroup, kingBindGuide, kingGroupNoBindTip, kingGuard, kingLog, kingOn, kingPushOwnAuthTip, kingReply } from '../Say.js'
 import { pushAccountFor } from '../Auth/Roles.js'
 import { PUSH_FLAG_TEXT } from './Consts.js'
 import { sendBattleDetailCard, sendGroupText } from './Send.js'
@@ -103,6 +103,9 @@ export async function kingGroupPush (e) {
     ]
     return kingReply(e, lines.join('\n'))
   }
+
+  /** 改群级开关只有群主 / 群管理 / 主人能动：一开一关就是全群可见的推送 */
+  if (!canManageGroup(e)) return kingReply(e, '本群推送只有群主、群管理或主人能改。')
 
   if (action === 'off') {
     if (!setGroupPushAuto(groupId, false, by)) return kingReply(e, '群推送开关没保存上，稍后再试一次')

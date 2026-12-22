@@ -15,7 +15,7 @@ import { groupPushOn, groupPushText } from '../GroupPush.js'
 import { normalizeName } from '../Profile.js'
 import { expandRankTargets, groupRankTargets, memberIdsOf } from '../Rank.js'
 /** `kingGroupNoBindTip` 是这条路径上第一个会用到的东西：本群一个人都没绑角色时立刻就走到那一行 */
-import { kingGroupNoBindTip, kingGuard, kingHint, kingLog, kingOn, kingReply, sendGroupImage } from '../Say.js'
+import { canManageGroup, kingGroupNoBindTip, kingGuard, kingHint, kingLog, kingOn, kingReply, sendGroupImage } from '../Say.js'
 import { buildAwards, collectRows, formatTs, parseReportSwitch } from './Build.js'
 import { PERIOD_PAGES, PERIOD_TEXT, REPORT_FETCH_NOTICE_SEC, REPORT_MAX_MEMBERS, REPORT_MAX_ROWS } from './Consts.js'
 import { loadPushes, pushFlags, pushText, setPush } from './Store.js'
@@ -293,6 +293,9 @@ export async function kingGroupReportPush (e) {
   const { open, period } = parseReportSwitch(e.msg)
   const groupId = toText(e.group_id)
   if (!groupId) return kingReply(e, '战报推送要在群里设置才行哦')
+
+  /** 群报推送是群级开关：只有群主 / 群管理 / 主人能改 */
+  if (!canManageGroup(e)) return kingReply(e, '本群战报推送只有群主、群管理或主人能改。')
 
   const Flags = setPush(groupId, period, open)
   if (!Flags) return kingReply(e, '没找到这个群的设置')
