@@ -6,6 +6,7 @@
  * QR 有效 3 分钟，过期只能重扫（营地不给续期）；轮询间隔不敢低于 `POLL_MIN_GAP_MS`，会被限流。
  */
 import { createLogger, toText, pickValue, maskValue, previewValue, buildUuid } from '#yiyi.utils'
+import { accountBannedText } from '../Common.js'
 import { BASE_GAME, httpJson, CAMP_HEADERS, FORM_HEADERS, deviceParams, specialEncodeParam, randomDigits, sha1Hex, statusResult } from './Device.js'
 import { settleLoginAccount } from './Bind.js'
 
@@ -162,7 +163,8 @@ export async function startWechatLogin ({ ownerId = '' } = {}) {
       } catch (error) {
         if (state.canceled) return settle(statusResult('canceled', '登录已取消，请重新扫码'))
         log.warn(`微信扫码换登录信息失败：${previewValue(toText(error?.message), 200)}`)
-        return settle(statusResult('error', toText(error?.message) || '营地登录失败，请稍后再试'))
+        /** 封禁这种有明确含义的错，把官方长文案翻译成人能照做的提示；其余的照原文回 */
+        return settle(statusResult('error', accountBannedText(error) || toText(error?.message) || '营地登录失败，请稍后再试'))
       }
     }
 

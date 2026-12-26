@@ -8,6 +8,14 @@ import { usableAccounts } from '../Auth/Pool.js'
 import { isWatchDenied, normalizeStream, playableUrl, protocolOf, watchType } from './Stream.js'
 
 /**
+ * 观战功能总开关：2026-12-26 起关闭。
+ * 宿主怀疑「开局后同时挨个号探好友、4 次轮询取流」这种密集请求把营地账号打进了风控/封禁，
+ * 所以先所有观战请求停掉：下面的 probeFriend / lockWatcher / watchStream / resolveWatchLink
+ * 一进来就返回，一个营地请求都不发。以后要恢复，把这里改回 true 即可。
+ */
+export const WATCH_ENABLED = false
+
+/**
  * 候选号：号池里除他本人以外的号，按号池原顺序。
  * 不能拿他本人的号去看：营地看自己的比赛固定回 -1003。
  *
@@ -47,6 +55,7 @@ export async function probeFriend ({ campId = '', campUserId = '', accountId = '
   const user = toText(campUserId) || role
   if (!user) return { ok: false, friend: false, reason: '没有可查的营地角色' }
   if (!toText(accountId)) return { ok: false, friend: false, reason: '没给登录信息' }
+  if (!WATCH_ENABLED) return { ok: false, friend: false, reason: '观战功能已关闭' }
 
   let probe = null
   try {
@@ -96,6 +105,7 @@ export async function lockWatcher ({ campId = '', campUserId = '' } = {}) {
   const role = toText(campId)
   const user = toText(campUserId) || role
   if (!user) return { ok: false, reason: '没有可查的营地角色', tried: [] }
+  if (!WATCH_ENABLED) return { ok: false, reason: '观战功能已关闭', tried: [] }
 
   const watchers = pickWatchers(user)
   if (!watchers.length) return { ok: false, reason: '号池里只有他本人这个号（营地看自己的比赛必回 -1003）', tried: [] }
@@ -137,6 +147,7 @@ export async function watchStream ({ campId = '', campUserId = '', watcherId = '
   const id = toText(battleId)
   if (!id) return { ok: false, reason: '还没有对局ID' }
   if (!toText(watcherId)) return { ok: false, reason: '没给登录信息' }
+  if (!WATCH_ENABLED) return { ok: false, reason: '观战功能已关闭' }
 
   let result = null
   try {
@@ -180,6 +191,7 @@ export async function resolveWatchLink ({ campId = '', campUserId = '', battleId
   const role = toText(campId)
   const user = toText(campUserId) || role
   if (!user) return { ok: false, reason: '没有可查的营地角色' }
+  if (!WATCH_ENABLED) return { ok: false, reason: '观战功能已关闭' }
 
   const watchers = pickWatchers(user)
   if (!watchers.length) return { ok: false, reason: '号池里只有他本人这个号（营地看自己的比赛必回 -1003）' }

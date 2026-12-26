@@ -8,7 +8,7 @@ import { resolveBind } from '../Auth.js'
 import { resolveCampQuery } from '../Profile.js'
 import { kingGuard, kingLog, kingReply } from '../Say.js'
 import { resolveKingTarget, targetName } from '../Target.js'
-import { pickWatchers, probeFriend, watchStream } from './Engine.js'
+import { WATCH_ENABLED, pickWatchers, probeFriend, watchStream } from './Engine.js'
 import { publicLink } from './Link.js'
 
 /** 手动自测一次最多试几个号：号池十几条，全试一遍要一分钟，前 6 个够看出问题了 */
@@ -23,6 +23,7 @@ const WATCH_TEST_MAX = 6
  */
 export async function kingWatchTest (e) {
   if (!(await kingGuard(e))) return false
+  if (!WATCH_ENABLED) return kingReply(e, '观战功能已关闭：不再向营地发起观战请求。先发「#王者营地」查别的吧。')
 
   const target = await resolveKingTarget(e)
   if (target.hint) return kingReply(e, target.hint)
@@ -114,4 +115,3 @@ export async function kingWatchTest (e) {
   if (!link) return sent
   return e.reply(link)
 }
-

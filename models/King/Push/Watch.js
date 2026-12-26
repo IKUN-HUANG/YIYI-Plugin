@@ -8,7 +8,7 @@ import { kingGuard, kingReply } from '../Say.js'
 /** 拆分时漏掉的导入：缺了它一进错误分支/日志行就 ReferenceError */
 import { describeError, maskUserId } from '../Common.js'
 import { readUserPart, writeUserPart } from '../Core/Store.js'
-import { lockWatcher, probeFriend, watchStream } from '../Watch/Engine.js'
+import { WATCH_ENABLED, lockWatcher, probeFriend, watchStream } from '../Watch/Engine.js'
 import { publicLink } from '../Watch/Link.js'
 
 const log = createLogger('推送')
@@ -148,6 +148,8 @@ export function watchJobOf ({ groupId = '', qq = '', campId = '', campUserId = '
   if (!group || !role) return null
   if (!watchLinkOn(qq)) return null
   if (!rows.some(row => toText(row?.kind) === 'gaming')) return null
+  /** 观战请求已关闭：开局卡照发，但不再起轮询链（一个营地请求都不发） */
+  if (!WATCH_ENABLED) return null
 
   const started = toText(patch?.lastGamingStart) || toText(patch?.lastGaming) || toText(patch?.roleName)
   return {
@@ -185,6 +187,8 @@ export async function runWatchPoll (job, send, { now = Date.now, sleep: wait = w
     log.info(`观战 ${job.who}：对方拒观战，${mins} 分钟后重试`)
     return { ok: false, rounds: 0, denied: true, reason: '对方关了「允许观战」' }
   }
+  /** 观战功能已关闭：连探都不探，直接收手 */
+  if (!WATCH_ENABLED) return { ok: false, rounds: 0, disabled: true, reason: '观战功能已关闭' }
 
   watchPolls.set(job.key, true)
   const began = now()

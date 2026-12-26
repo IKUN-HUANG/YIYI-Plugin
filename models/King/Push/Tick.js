@@ -2,11 +2,14 @@
  * @file 一圈推送的主流程：取数 → 决策 → 攒行 → 出图发送
  * @module models/King/Push/tick
  */
-import { createLogger, toText } from '#yiyi.utils'
+import { createLogger, toText, sleep } from '#yiyi.utils'
 import { groupPushOn } from '../GroupPush.js'
 import { isHiddenCamp } from '../Hidden.js'
 import { campRoleName, cleanName, rememberCampRoleName } from '../Profile.js'
+import { hotState } from '../Hot.js'
 import { findAccount } from '../Auth/Pool.js'
+import { usableAccounts } from '../Auth.js'
+import { silenceLeftMs, lastRateLimitAt } from '../Auth.js'
 import { accountCampOf, campQueryOf, pushAccountFor } from '../Auth/Roles.js'
 import { ownerOf } from '../Auth/State.js'
 import { sendPushCard } from './Card.js'
@@ -23,6 +26,29 @@ import { runWatchPoll, watchJobOf, watchPolls } from './Watch.js'
 import { describeError, maskUserId } from '../Common.js'
 
 const log = createLogger('推送')
+
+/**
+ * 一轮推送最多真查几个订阅（对齐参考项目 `MAX_REQUESTS_PER_ROUND = 6`）。
+ *
+ * 营地看的是短时间里的请求量：多个订阅同时在退避里归零、齐发出去最容易把阈值打爆。
+ * 超出预算的订阅这一轮不发请求，下一轮从停下的位置（游标）接着查，不会永远轮不到。
+ */
+const MAX_REQUESTS_PER_ROUND = 6
+/**
+ * 订阅之间的错峰间隔（对齐参考项目 `REQUEST_INTERVAL = 800`）。
+ * 请求层按账号还有 1200ms 的 minGapMs，这里再加一道订阅之间的间隔，跟参考项目保持同一节奏。
+ */
+const REQUEST_INTERVAL = 800
+/**
+ * 命中频控后的整轮安静期（对齐参考项目 `RATE_LIMIT_QUIET_MS = 15 分钟`）：
+ * 刚被 -30107 打过就掐着秒表回来试，惩罚期会被续上，这里整轮都不发请求。
+ */
+const RATE_LIMIT_QUIET_MS = 15 * 60 * 1000
+/** 频控恢复期每轮只探一个订阅的轮数（对齐参考项目 `RECOVER_PROBE_ROUNDS = 3`） */
+const RECOVER_PROBE_ROUNDS = 3
+
+/** 推送轮询的跨轮状态（跨热重载共享，对齐参考项目锚进 hotBox 的做法） */
+const roundState = hotState('king.push.round', () => ({ cursor: 0, recoverRounds: 0, quietUntil: 0 }))
 
 /**
  * 一圈推送的实现：同一条时间轴上取所有人的号、查一次、按群攒行、每群最多一张卡一张详情图
@@ -57,57 +83,103 @@ export async function runPushTickInner ({ now = Date.now(), send, sendDetail, ma
   const buffered = new Map()
 
   /**
-   * 查是并发的，写回存档仍然一条一条来。
-   *
-   * 并发按「用哪个号查」切道：营地的节流是按账号排队的（同号至少隔 1200ms），不同号之间
-   * 本来就互不影响，串着跑只是白等——订阅一多，一圈能把 2 分钟的圈期吃满，下一圈还会被
-   * 重入保护丢掉，丢的是检测实时性。同一个号名下的几条订阅必须留在同一条道里按原顺序查，
-   * 否则同一份存档补丁你写我盖。
+   * 请求节奏对齐参考项目（`apps/gameRecordPush.js` / `utils/pushStore.js`）：
+   *   · 可用号全在冷却里 → 整轮一个订阅都不查；
+   *   · 刚命中频控 → 整轮安静 15 分钟，恢复后 3 轮每轮只探 1 个订阅；
+   *   · 平时每轮最多查 6 个订阅，订阅之间隔 800ms（请求层另有按账号的 minGapMs）；
+   *   · 查到一半命中频控就立刻停手，剩下的留到下一轮；
+   *   · 超出预算的订阅用游标记住位置（跨轮、跨热重载），下一轮从它接着查。
    */
-  const plan = subs.map(([qq, raw], index) => ({ qq, raw, index, lane: laneKeyOf({ qq, raw }) }))
-  const lanes = new Map()
-  for (const item of plan) {
-    const lane = lanes.get(item.lane) || []
-    lane.push(item)
-    lanes.set(item.lane, lane)
+  const usable = usableAccounts()
+  if (usable.length && usable.every(account => silenceLeftMs(account) > 0)) {
+    log.info(`账号池全在冷却里，本轮 ${subs.length} 个订阅都不查`)
+    return summary
+  }
+  if (now < roundState.quietUntil) {
+    log.info(`频控安静期内（还剩 ${Math.ceil((roundState.quietUntil - now) / 60000)} 分钟），本轮 ${subs.length} 个订阅都不查`)
+    return summary
   }
 
-  const done = await Promise.all([...lanes.values()].map(async lane => {
-    const out = []
-    for (const item of lane) {
-      out.push({ item, result: await checkOneSub({ qq: item.qq, raw: item.raw, now, round, maxMultiplier }) })
-    }
-    return out
-  }))
+  /** 只把这一刻真会查的订阅排进队列：预算不该被没群 / 没开旗标 / 群总开关关着 / 降频跳圈的订阅吃掉 */
+  const eligible = subs.filter(([qq, raw]) => {
+    const sub = { ...raw }
+    const groupId = toText(sub.group)
+    const campId = toText(sub.campId)
+    return Boolean(groupId && campId && hasAnyFlag(sub) && groupPushOn(groupId) && isCheckRound(sub.skipTicks, round))
+  })
+  if (!eligible.length) return summary
 
-  /** 补丁、统计、群内顺序都按订阅原本的顺序落地，跟串行版本一模一样 */
-  for (const { item, result } of done.flat().sort((a, b) => a.item.index - b.item.index)) {
-    const qq = item.qq
-    if (result.status === 'ignored') continue
-    if (result.status === 'skipped') {
-      summary.skipped += 1
-      continue
-    }
-    summary.checked += 1
-    if (result.status === 'failed') {
-      /** 藏了主页 / 不存在的号：打进隐藏名单再记账，免得每圈都打一条注定失败的请求 */
-      if (result.hide) {
-        applyPushPatch(data, qq, result.sub, unavailablePatch(result.sub, result.campId, now))
+  const roundStart = now
+  const budget = roundState.recoverRounds > 0 ? 1 : MAX_REQUESTS_PER_ROUND
+  const total = eligible.length
+  const from = roundState.cursor % total
+  let sent = 0
+  let next = ''
+
+  try {
+    for (let i = 0; i < total; i += 1) {
+      const index = (from + i) % total
+      const [qq, raw] = eligible[index]
+      /** 预算用完：记住停在哪，下一轮从这儿接着查（否则排在后面的永远轮不到） */
+      if (sent >= budget) {
+        next = index
+        break
+      }
+
+      let result = null
+      try {
+        result = await checkOneSub({ qq, raw, now, round, maxMultiplier })
+      } catch (error) {
+        log.error(`检查 ${qq} 的推送出错：${error.message}`)
+        summary.failed += 1
+      }
+
+      if (result) {
+        if (result.status === 'ignored') continue
+        if (result.status === 'skipped') {
+          summary.skipped += 1
+          continue
+        }
+      }
+      summary.checked += 1
+      if (!result) {
+        /** 上面 catch 里已经记了一次失败，这里不重复计数 */
+      } else if (result.status === 'failed') {
+        /** 藏了主页 / 不存在的号：打进隐藏名单再记账，免得每圈都打一条注定失败的请求 */
+        if (result.hide) {
+          applyPushPatch(data, qq, result.sub, unavailablePatch(result.sub, result.campId, now))
+          savePushData(data)
+        }
+        summary.failed += 1
+      } else if (result.status === 'queued') {
+        const queued = buffered.get(result.groupId) || []
+        queued.push(result.payload)
+        buffered.set(result.groupId, queued)
+        summary.gaming += result.gaming
+      } else {
+        /** 这一圈没有新东西：把认到的营地号等补丁写回存档，下一圈直接用 */
+        applyPushPatch(data, qq, result.sub, result.patch)
         savePushData(data)
       }
-      summary.failed += 1
-      continue
+
+      sent += 1
+      /** 这一发已经撞上频控：剩下的订阅一个都别试了，留到下一轮 */
+      if (lastRateLimitAt() > roundStart) {
+        log.warn(`本轮命中营地频控，还剩 ${total - i - 1} 个订阅留到下一轮`)
+        next = (index + 1) % total
+        break
+      }
+      await sleep(REQUEST_INTERVAL)
     }
-    if (result.status === 'queued') {
-      const queued = buffered.get(result.groupId) || []
-      queued.push(result.payload)
-      buffered.set(result.groupId, queued)
-      summary.gaming += result.gaming
-      continue
+  } finally {
+    roundState.cursor = next === '' ? 0 : next
+    if (lastRateLimitAt() > roundStart) {
+      roundState.quietUntil = now + RATE_LIMIT_QUIET_MS
+      roundState.recoverRounds = RECOVER_PROBE_ROUNDS
+      log.warn(`命中营地频控：安静 ${Math.round(RATE_LIMIT_QUIET_MS / 60000)} 分钟，之后 ${RECOVER_PROBE_ROUNDS} 轮每轮只探一个订阅`)
+    } else if (roundState.recoverRounds > 0) {
+      roundState.recoverRounds -= 1
     }
-    /** 这一圈没有新东西：把认到的营地号等补丁写回存档，下一圈直接用 */
-    applyPushPatch(data, qq, result.sub, result.patch)
-    savePushData(data)
   }
 
   await flushBuffered(buffered, { data, send, sendDetail, summary })
@@ -196,21 +268,6 @@ async function readBattleList ({ campId, accountId, campUserId, qq, battleOn, on
    */
   const info = await fetchLatest(campId, accountId, campUserId, qq)
   return { hidden: info === HIDDEN, info: info === HIDDEN ? null : info }
-}
-
-/**
- * 这条订阅这一圈会用哪个登录态 —— 当并发分道的依据。
- *
- * 只是翻存档里存着的号（不发请求），挪到查之前做一次没有代价。
- *
- * @param {object} params 参数
- * @param {string} params.qq 主人 QQ
- * @param {object} params.raw 原始订阅
- * @returns {string} 分道键：有号用号，没有就按 QQ 分开
- */
-function laneKeyOf ({ qq, raw }) {
-  const account = pushAccountFor({ accountId: raw?.accountId, owner: qq, roleId: raw?.roleId })
-  return toText(account?.id) || `qq:${toText(qq)}`
 }
 
 /**

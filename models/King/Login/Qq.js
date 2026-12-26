@@ -7,7 +7,7 @@
  */
 import crypto from 'node:crypto'
 import { createLogger, toText, maskValue, previewValue, sleep, buildUuid } from '#yiyi.utils'
-import { AuthConfigError } from '../Common.js'
+import { AuthConfigError, accountBannedText } from '../Common.js'
 import { acquirePage } from '../Browser.js'
 import { BASE_GAME, httpJson, CAMP_HEADERS, FORM_HEADERS, deviceParams, specialEncodeParam, statusResult } from './Device.js'
 import { settleLoginAccount } from './Bind.js'
@@ -235,7 +235,8 @@ export async function startQQLogin ({ ownerId = '' } = {}) {
         return settle(done)
       } catch (error) {
         log.warn(`QQ 扫码换登录信息失败：${previewValue(toText(error?.message), 200)}`)
-        return settle(statusResult('error', toText(error?.message) || '营地登录失败，请稍后再试'))
+        /** 封禁这种有明确含义的错，把官方长文案翻译成人能照做的提示；其余的照原文回 */
+        return settle(statusResult('error', accountBannedText(error) || toText(error?.message) || '营地登录失败，请稍后再试'))
       }
     }
 

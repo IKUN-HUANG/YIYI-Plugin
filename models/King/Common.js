@@ -4,7 +4,7 @@
  *   最后没人说得清 -10107 到底该不该重试。全项目只在这里判一次，别处一律问它。
  * @module models/King/Common
  */
-import { toText } from '#yiyi.utils'
+import { toText, maskValue } from '#yiyi.utils'
 
 /** utils 的常用件在这里再导一次：王者各模块少跳一层；别在别处另开同名包装 */
 export {
@@ -42,6 +42,8 @@ export const CODE_RATE_LIMITED = -30107
 export const CODE_RATE_LIMITED_BUSY = -32002
 /** -30003 登录态失效：必须重新扫码 */
 export const CODE_ACCOUNT_INVALID = -30003
+/** -30056 账号被营地封禁：这个 QQ 绑的营地号违规被禁用，扫码换票时被拒 —— 不是登录态问题，重扫没用 */
+export const CODE_ACCOUNT_BANNED = -30056
 /** -10107 主页被藏：对方关了主页可见范围，重试无意义 */
 export const CODE_PROFILE_HIDDEN = -10107
 /** -10103 比赛详情被藏（跟主页隐藏是两回事，文案要分开说） */
@@ -206,6 +208,43 @@ export function hiddenScopeHint (code) {
 }
 
 /**
+ * 营地「账号被禁用」的话术：带码或带关键词都认。原文很长（禁用到哪天、营地账号、怎么申诉），
+ * 别整段甩给用户 —— 那段话又长又带术语，用户看不懂也没法行动。
+ * @type {RegExp}
+ */
+export const ACCOUNT_BANNED_MESSAGE_RE = /-30056|违反社区规范|已被禁用到/
+
+/**
+ * 是不是「账号被营地封禁」：码对得上或话术对得上，两者任一即算。
+ *   封禁跟登录态失效是两码事：不能让用户重新扫码重试，得告诉他这个号用不了了。
+ * @param {*} code 业务码
+ * @param {*} message 接口给的话术
+ * @returns {boolean} 是封禁给 true
+ */
+export function isAccountBanned (code, message) {
+  if (Number(code) === CODE_ACCOUNT_BANNED) return true
+  return ACCOUNT_BANNED_MESSAGE_RE.test(toText(message))
+}
+
+/**
+ * 账号被禁用时给用户的一句话：从营地原文里把「禁用到哪天」和「营地账号尾号」抽出来，
+ * 再补一句「换个没被禁的号」，让用户知道下一步该做什么。
+ * @param {*} message 营地给的原文（或错误对象）
+ * @returns {string} 一句能直接发出的中文；不是封禁文案给空串
+ */
+export function accountBannedText (message) {
+  const text = toText(message?.message ?? message)
+  if (!text || !ACCOUNT_BANNED_MESSAGE_RE.test(text)) return ''
+  const until = /(\d{4}-\d{2}-\d{2})/.exec(text)?.[1]
+  const account = /营地账号是[：:]?\s*(\d{6,})/.exec(text)?.[1]
+  const parts = ['这个营地账号因违反社区规范被禁用了，扫码登录不了']
+  if (until) parts.push(`禁用到 ${until}`)
+  if (account) parts.push(`营地账号 ${maskValue(account, 3, 2)}`)
+  parts.push('换个没被禁的账号重新扫码')
+  return `${parts.join('；')}。`
+}
+
+/**
  * 只有这几种说法才是「确定登录态失效」。营地偶尔会临时性报错，
  *   把临时错误也当失效去提醒用户扫码，是用户最烦的那种假警报。
  * @type {RegExp}
@@ -237,6 +276,8 @@ export function isSuspectedAuthFailure (code, message) {
   /** 频控、被藏这类已经有明确含义的码不走「疑似失效」这条路 */
   const kind = classifyBusinessCode(code)
   if (kind === BUSINESS_CODE.RATE_LIMITED || kind === BUSINESS_CODE.PROFILE_HIDDEN) return false
+  /** 封禁话术里常带「账号」这类词，不能让它混进「疑似登录态问题」的路 */
+  if (isAccountBanned(code, message)) return false
   return SUSPECTED_AUTH_RE.test(text)
 }
 

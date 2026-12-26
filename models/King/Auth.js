@@ -13,6 +13,18 @@ import { normRoleId, maskUserId } from './Common.js'
 import { patchAccount, findAccount } from './Auth/Pool.js'
 import { hoursOf } from './Auth/Marks.js'
 import { normalizeBind } from './Core/Schema.js'
+import { hotState } from './Hot.js'
+
+/** 最近一次真正打到营地频控的时刻：推送循环靠它判断「这一轮已经撞了，别再把剩下的订阅发出去」 */
+const rateState = hotState('king.rate.limit', () => ({ lastAt: 0 }))
+
+/**
+ * 最近一次命中营地频控的时间（毫秒时间戳，0 = 还没命中过）
+ * @returns {number} 时间戳
+ */
+export function lastRateLimitAt () {
+  return Number(rateState.lastAt) || 0
+}
 
 /** 号池：读写账号记录、找默认号、列可用号（`auth/pool.js` 的实现） */
 export * from './Auth/Pool.js'
@@ -61,6 +73,7 @@ export function markRateLimited (id, reason) {
     rateLimitedUntil: Date.now() + hours * 3600000,
     rateLimitReason: toText(reason)
   })
+  if (ret.ok) rateState.lastAt = Date.now()
   return ret
 }
 
